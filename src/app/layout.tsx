@@ -26,6 +26,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </header>
         )}
         <main>{children}</main>
+        <footer className="site-footer muted small">
+          <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link>
+        </footer>
       </body>
     </html>
   );

@@ -83,6 +83,8 @@ export const postTargets = mysqlTable(
     remoteUrl: varchar("remote_url", { length: 1024 }),
     error: text("error"),
     meta: json("meta").$type<Record<string, unknown>>(),
+    // Choices the user made for this account when composing (e.g. TikTok privacy and interaction settings).
+    options: json("options").$type<Record<string, unknown>>(),
     publishedAt: datetime("published_at"),
     updatedAt: updatedAt(),
   },

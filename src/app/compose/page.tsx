@@ -14,6 +14,7 @@ export default async function ComposePage() {
     if (!p || accountHealth(a) === "needs_reconnect") continue;
     accounts.push({
       id: a.id,
+      platformId: p.id,
       name: a.displayName,
       platformLabel: p.label,
       captionLimit: p.captionLimit,

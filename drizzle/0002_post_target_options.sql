@@ -1,0 +1,1 @@
+ALTER TABLE `post_targets` ADD `options` json;

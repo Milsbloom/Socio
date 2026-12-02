@@ -27,6 +27,22 @@ export async function logout() {
   redirect("/login");
 }
 
+/** Reads the TikTok choices for one account from the composer form, if it sent any. */
+function platformOptions(form: FormData, accountId: number): Record<string, unknown> | undefined {
+  const privacy = form.get(`tt_${accountId}_privacy`);
+  if (!privacy) return undefined;
+  const on = (k: string) => form.get(`tt_${accountId}_${k}`) === "on";
+  const commercial = on("commercial");
+  return {
+    privacy: String(privacy),
+    allowComment: on("comment"),
+    allowDuet: on("duet"),
+    allowStitch: on("stitch"),
+    yourBrand: commercial && on("yourBrand"),
+    brandedContent: commercial && on("brandedContent"),
+  };
+}
+
 /** Composer submit: stores uploads, creates the post, and publishes or schedules it. */
 export async function submitPost(_: FormState, form: FormData): Promise<FormState> {
   const { uid } = await requireUser();
@@ -35,7 +51,7 @@ export async function submitPost(_: FormState, form: FormData): Promise<FormStat
   const accountIds = form.getAll("account").map(Number).filter(Boolean);
   const targets = accountIds.map((accountId) => {
     const override = form.get(`caption_${accountId}`);
-    return { accountId, caption: override ? String(override) : undefined };
+    return { accountId, caption: override ? String(override) : undefined, options: platformOptions(form, accountId) };
   });
 
   let scheduledAt: Date | undefined;

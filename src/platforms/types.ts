@@ -27,6 +27,8 @@ export interface PublishInput {
   caption: string;
   media: MediaFile[];
   account: { externalId: string; displayName: string; accessToken: string; meta: Record<string, unknown> };
+  /** Per-account choices made in the composer. Empty for posts made by AI tools or the API. */
+  options?: Record<string, unknown>;
 }
 
 export type PublishResult =

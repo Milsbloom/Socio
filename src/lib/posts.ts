@@ -10,7 +10,7 @@ export interface NewPost {
   userId: number;
   caption: string;
   mediaIds: number[];
-  targets: { accountId: number; caption?: string }[];
+  targets: { accountId: number; caption?: string; options?: Record<string, unknown> }[];
   /** Absent: saved as a draft. */
   scheduledAt?: Date;
   createdBy: "user" | "ai";
@@ -72,6 +72,7 @@ export async function createPost(p: NewPost): Promise<number> {
       postId,
       accountId: t.accountId,
       captionOverride: t.caption && t.caption !== p.caption ? t.caption : null,
+      options: t.options ?? null,
     })),
   );
   return postId;
@@ -162,6 +163,7 @@ async function buildInput(post: Post, target: PostTarget, acct: SocialAccount): 
       accessToken: await accessToken(acct),
       meta: acct.meta ?? {},
     },
+    options: target.options ?? undefined,
   };
 }
 

@@ -3,9 +3,11 @@
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { checkForPlatform, type DraftMedia } from "@/lib/validate";
 import { submitPost, type FormState } from "../actions";
+import { TikTokPanel, tiktokProblems, type TikTokChoice } from "./tiktok-panel";
 
 export interface ComposerAccount {
   id: number;
+  platformId: string;
   name: string;
   platformLabel: string;
   captionLimit: number;
@@ -22,6 +24,7 @@ export default function Composer({ accounts }: { accounts: ComposerAccount[] }) 
   const [media, setMedia] = useState<DraftMedia[]>([]);
   const [mode, setMode] = useState<"now" | "schedule" | "draft">("now");
   const [when, setWhen] = useState("");
+  const [tiktok, setTiktok] = useState<Record<number, TikTokChoice>>({});
 
   const chosen = accounts.filter((a) => selected.includes(a.id));
   const problems = useMemo(
@@ -31,7 +34,8 @@ export default function Composer({ accounts }: { accounts: ComposerAccount[] }) 
       ),
     [chosen, overrides, caption, media],
   );
-  const canSubmit = chosen.length > 0 && problems.length === 0 && !pending && (mode !== "schedule" || !!when);
+  const ttProblems = chosen.filter((a) => a.platformId === "tiktok" && mode !== "draft").flatMap((a) => tiktokProblems(tiktok[a.id]));
+  const canSubmit = chosen.length > 0 && problems.length === 0 && ttProblems.length === 0 && !pending && (mode !== "schedule" || !!when);
 
   function toggle(id: number) {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -86,6 +90,14 @@ export default function Composer({ accounts }: { accounts: ComposerAccount[] }) 
                 </span>
               )}
             </label>
+            {on && a.platformId === "tiktok" && (
+              <TikTokPanel
+                accountId={a.id}
+                accountName={a.name}
+                value={tiktok[a.id]}
+                onChange={(v) => setTiktok((t) => ({ ...t, [a.id]: v }))}
+              />
+            )}
             {on && (
               <details open={a.id in overrides}>
                 <summary className="small muted">Different caption for {a.name}</summary>
@@ -114,6 +126,13 @@ export default function Composer({ accounts }: { accounts: ComposerAccount[] }) 
         );
       })}
 
+      {ttProblems.length > 0 && (
+        <ul className="notice error small">
+          {ttProblems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
       {problems.length > 0 && (
         <ul className="notice error small">
           {problems.map((p) => (

@@ -15,6 +15,13 @@
       "when": 1795230065411,
       "tag": "0001_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796231205135,
+      "tag": "0002_post_target_options",
+      "breakpoints": true
     }
   ]
 }

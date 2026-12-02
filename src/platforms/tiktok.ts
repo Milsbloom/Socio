@@ -50,6 +50,46 @@ export function chunkPlan(size: number): { chunkSize: number; count: number } {
   return { chunkSize, count: Math.floor(size / chunkSize) };
 }
 
+export interface CreatorInfo {
+  nickname: string;
+  privacyOptions: string[];
+  commentDisabled: boolean;
+  duetDisabled: boolean;
+  stitchDisabled: boolean;
+  maxDurationSec: number | null;
+}
+
+/** What this TikTok creator is allowed to do right now. TikTok requires showing this in the posting screen. */
+export async function creatorInfo(token: string): Promise<CreatorInfo> {
+  const d = await tiktok<{
+    creator_nickname?: string;
+    privacy_level_options: string[];
+    comment_disabled?: boolean;
+    duet_disabled?: boolean;
+    stitch_disabled?: boolean;
+    max_video_post_duration_sec?: number;
+  }>("/post/publish/creator_info/query/", token, {}, "TikTok account check");
+  return {
+    nickname: d.creator_nickname ?? "",
+    privacyOptions: d.privacy_level_options ?? [],
+    commentDisabled: !!d.comment_disabled,
+    duetDisabled: !!d.duet_disabled,
+    stitchDisabled: !!d.stitch_disabled,
+    maxDurationSec: d.max_video_post_duration_sec ?? null,
+  };
+}
+
+/** What the user chose in the composer. Posts without it (AI tools, the API) use safe defaults. */
+export interface TikTokOptions {
+  privacy?: string;
+  allowComment?: boolean;
+  allowDuet?: boolean;
+  allowStitch?: boolean;
+  /** The post promotes the user's own business, someone else's, or both. */
+  yourBrand?: boolean;
+  brandedContent?: boolean;
+}
+
 export const tiktokPlatform: Platform = {
   id: "tiktok",
   label: "TikTok",
@@ -93,21 +133,29 @@ export const tiktokPlatform: Platform = {
     if (!video) throw new PlatformError("TikTok needs a video.");
 
     // Until TikTok audits the app, it only allows private posts. Set TIKTOK_PRIVACY_LEVEL after the audit.
-    const creator = await tiktok<{ privacy_level_options: string[] }>(
-      "/post/publish/creator_info/query/",
-      token,
-      {},
-      "TikTok account check",
-    );
-    const wanted = optionalEnv("TIKTOK_PRIVACY_LEVEL") ?? "SELF_ONLY";
-    const privacy = creator.privacy_level_options.includes(wanted) ? wanted : "SELF_ONLY";
+    const creator = await creatorInfo(token);
+    const o = (input.options ?? {}) as TikTokOptions;
+    const wanted = o.privacy ?? optionalEnv("TIKTOK_PRIVACY_LEVEL") ?? "SELF_ONLY";
+    const privacy = creator.privacyOptions.includes(wanted) ? wanted : "SELF_ONLY";
+    // TikTok does not allow branded content to be private.
+    if (o.brandedContent && privacy === "SELF_ONLY") {
+      throw new PlatformError("TikTok doesn't allow branded content to be private. Choose a public setting or turn the disclosure off.");
+    }
 
     const { chunkSize, count } = chunkPlan(video.sizeBytes);
     const init = await tiktok<{ publish_id: string; upload_url: string }>(
       "/post/publish/video/init/",
       token,
       {
-        post_info: { title: input.caption, privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false },
+        post_info: {
+          title: input.caption,
+          privacy_level: privacy,
+          disable_comment: creator.commentDisabled || o.allowComment === false,
+          disable_duet: creator.duetDisabled || o.allowDuet === false,
+          disable_stitch: creator.stitchDisabled || o.allowStitch === false,
+          brand_content_toggle: !!o.brandedContent,
+          brand_organic_toggle: !!o.yourBrand,
+        },
         source_info: { source: "FILE_UPLOAD", video_size: video.sizeBytes, chunk_size: chunkSize, total_chunk_count: count },
       },
       "TikTok upload start",
